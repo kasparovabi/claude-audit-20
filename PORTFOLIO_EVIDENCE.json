@@ -1,0 +1,13 @@
+{
+  "project": "claude-audit-20",
+  "evidenceType": "source-inspection",
+  "trackedFiles": 24,
+  "skillEntryPoints": 2,
+  "skillPaths": [
+    "SKILL.md",
+    "guard-20/SKILL.md"
+  ],
+  "pythonSyntax": [],
+  "runtimeValidated": false,
+  "note": "Headless source package. No UI screenshot, production metrics, agent execution, or external integrations are claimed."
+}
