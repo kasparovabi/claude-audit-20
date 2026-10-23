@@ -1,13 +1,13 @@
 # Pass 11 - External calls, timeouts & resilience
 
-List every call that leaves the process (HTTP, DB, cache, queue, third-party SDKs). For each, verify: an explicit timeout exists (flag every infinite-default); failure is handled distinctly from success-with-bad-data; retries, if any, are bounded with backoff and only on idempotent operations; one slow dependency cannot exhaust the caller's threads/connections/event loop; user-facing behavior on dependency failure is defined, not accidental. Output a table: call site → timeout → retry policy → failure behavior.
+List every call that leaves the process (HTTP, DB, cache, queue, third-party SDKs). For each, verify: an explicit timeout exists (flag every infinite-default); failure is handled distinctly from success-with-bad-data; retries, if any, are bounded with backoff and only on idempotent operations; one slow dependency cannot exhaust the caller's threads/connections/event loop; user-facing behavior on dependency failure is defined, not accidental. For calls whose destination is influenced by request data, also verify: host allowlist, a single DNS resolution with the connection pinned to the vetted IP, private/link-local/metadata ranges blocked, redirect targets re-validated, and no server-held credential attached to a caller-chosen destination. Output a table: call site → destination source → timeout → retry policy → failure behavior.
 
 ## Output contract
 
 First the table, one row per out-of-process call site (clean rows included):
 
-| Call site (file:line) | Timeout | Retry policy | Failure behavior |
-|---|---|---|---|
+| Call site (file:line) | Destination source | Timeout | Retry policy | Failure behavior |
+|---|---|---|---|---|
 
 Then one block per finding:
 

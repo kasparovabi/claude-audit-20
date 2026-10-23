@@ -1,6 +1,6 @@
 ---
 name: audit-20
-description: Twenty-pass verification gate for a code change. Covers injection, authentication, authorization/IDOR, secrets exposure, error handling, concurrency, resource leaks, data access/N+1, algorithmic hot paths, unbounded memory growth, external-call resilience, idempotency, transaction consistency, config hardening, supply chain, observability, API contracts, cross-module contracts, test gaps, and a mandatory final false-positive filter. Run ONLY when the user explicitly asks or declares the project final - when they say audit, verify, review, harden, "denetle", "doğrula", "20 doğrulama", "20/20", "audit-20", "final" or "proje net". Do not auto-run on ordinary wrap-ups; day-to-day discipline is guard-20's job (write it right the first time), and Claude 5 models already self-verify.
+description: Twenty-pass verification gate for a code change. Covers injection, authentication, authorization/IDOR, secrets exposure, error handling, concurrency, resource leaks, data access/N+1, algorithmic hot paths, unbounded memory growth, external-call resilience, idempotency, transaction consistency, config hardening, supply chain, observability, API contracts, cross-module contracts, test gaps, and a mandatory final false-positive filter. Run ONLY when the user explicitly asks or declares the project final - when they say audit, verify, review, harden, "denetle", "doğrula", "20 doğrulama", "20/20", "audit-20", "final" or "proje net" - or asks whether a CVE or advisory affects the code ("does this CVE affect us", "bu CVE bizi etkiler mi"), which runs the targeted sweep. Do not auto-run on ordinary wrap-ups; day-to-day discipline is guard-20's job (write it right the first time), and Claude 5 models already self-verify.
 ---
 
 # audit-20: the 20-pass gate
@@ -14,10 +14,13 @@ Default scope = the change plus its blast radius:
 - In a git repo: uncommitted work plus the branch diff against the default branch, plus files that call into or are called by the changed code.
 - No git: files modified in this session plus their direct dependents.
 - User says "full", or this is the first audit of a project: the whole codebase.
+- User names a bug class or an advisory ("sweep for X", "does this CVE affect us", "bu CVE bizi etkiler mi"): the whole repository restricted to that class's sinks (grep them first), the owning pass(es) plus 15, 19 and 20, inline mode; the other passes are reported `N-A (sweep)`. A sweep never replaces the gate for a code change. Old untouched code holds new bug classes.
 
-Before running any pass, write a short scope brief that every pass receives: language(s), framework(s), how requests/inputs enter the system, which data stores and external services are touched, and the file list. Building this once keeps 20 passes from re-discovering the same facts.
+Before running any pass, write a short scope brief that every pass receives: language(s), framework(s), how requests/inputs enter the system, which data stores and external services are touched, the file list, and a runtime inventory: lockfile-resolved versions (never manifest ranges) of dependencies on security-critical paths; runtime pins (Dockerfile FROM tag and digest, .nvmrc/engines, Python/PHP/Ruby version, CI runtime versions); native libraries bundled inside packages (e.g. sharp-libvips, Pillow wheels, certifi or other embedded CA bundles); the worker model (persistent workers, serverless, V8 snapshots/SEA, static binaries); where it is hosted; and which proxy, CI, migration and agent-config files exist. For distro packages, record the package version, since a patched package can carry an unpatched upstream version string. Building this once keeps 20 passes from re-discovering the same facts.
 
 ## 2. Run passes 1-19, then 20
+
+guard-20 governs writing; this gate runs once, at the final hand-off. Intermediate iterations of the same piece of work do not run it (guard-20 plus typecheck, test, build and smoke cover them).
 
 All 20 passes always run. A pass that does not apply finishes in seconds with verdict `N-A` plus a one-line reason (example: pass 06 concurrency on a single-threaded script with no shared state). N-A with a reason counts as executed; a skipped pass does not. Pass 20 ALWAYS runs last and receives every finding from passes 1-19.
 
@@ -63,7 +66,9 @@ Pass 20 may not add findings. It re-locates every citation, tries to falsify eac
 1. All 20 passes executed (CLEAN and N-A verdicts count as executed).
 2. Zero CONFIRMED findings remain unfixed or unwaived (a waiver is user-granted, explicit, and recorded in the report).
 
-Fix loop: fix CONFIRMED findings in severity order. Re-run the originating pass over the fixed code, then pass 20 over any new findings. Repeat until CONFIRMED is empty. UNVERIFIED items do not block the gate but must appear in the final report with what is needed to resolve them. Only the user can waive a CONFIRMED finding, explicitly; record the waiver in the report. Never waive one yourself to reach 20/20.
+Fix loop: fix CONFIRMED findings in severity order. For every security fix, before re-running: (a) search the codebase for the same pattern in sibling functions, fields, transports and variants (sync/async/promises, REST/WebSocket, single/bulk, other parsers or admin paths) and fix them in the same change; (b) try once to bypass the guard you just added (another JSON type such as `[0]` or `true`, an alternate encoding, a comment or whitespace inside the payload, a split at a chunk boundary) and keep the original reproducer as a regression test. Re-run the originating pass over the fixed code, then pass 20 over any new findings. Repeat until CONFIRMED is empty. UNVERIFIED items do not block the gate but must appear in the final report with what is needed to resolve them. Only the user can waive a CONFIRMED finding, explicitly; record the waiver in the report. Never waive one yourself to reach 20/20.
+
+A CONFIRMED finding whose only remedy is operational (restart workers, rebuild an image from a freshly pulled base, regenerate a V8 snapshot/SEA or a static binary, rotate a credential, delete stale preview deploys, change a platform or org setting) moves to OPS-ACTION: it does not block the gate and is never reported as fixed. Out of scope for findings, at most one OPS line each: CA/HSM key ceremonies, PaaS control-plane security, organization/platform settings (branch-protection admin bypass, release immutability, run approval), WAF rules, SIEM and alert routing, incident-response runbooks.
 
 ## 5. Report
 
@@ -89,6 +94,9 @@ CLEAN + UNVERIFIED(n) annotation; pass 20's own row records its summary counts
 
 ## Rejected
 (one line each, from pass 20)
+
+## OPS-ACTION
+(each action code cannot complete, one line with the exact command or the owner; never blocks the gate, never marked done by the agent)
 
 ## Gate
 PASSED 20/20  |  BLOCKED (list what remains)

@@ -3,10 +3,10 @@
 Input: all findings from previous passes plus the code. For each finding:
 
 - Locate the citation; a mismatch means REJECTED unless you can relocate it.
-- Attempt to falsify it: an existing guard, validation, type constraint, or framework behavior that already prevents the problem means REJECTED, with the disproving location cited.
+- Attempt to falsify it: an existing guard, validation, type constraint, or framework behavior that already prevents the problem means REJECTED, with the disproving location cited. A rejection holds only if you can show both (a) the guard checks the same representation the sink consumes (decoded size, not wire size; compiled program, not source pattern; exact type, not truthiness or presence; every entry point, not one) and (b) any framework guard you rely on exists in the resolved version, at or above its fix floor. If you cannot show both, the finding is UNVERIFIED.
 - Findings that depend on unseen code remain UNVERIFIED, with the exact files needed.
 
-Merge duplicates across passes; keep the best writeup. Re-score severity conservatively: CRITICAL only if you can articulate the concrete failure yourself. You may not add new findings.
+Merge duplicates across passes; keep the best writeup. Re-score severity conservatively: CRITICAL only if you can articulate the concrete failure yourself. High attack complexity alone (memory exhaustion, error-path timing, an unusual but reachable configuration, no public exploit) is not a reason to downgrade. You may not add new findings.
 
 ## Output contract
 

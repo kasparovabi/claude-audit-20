@@ -14,52 +14,87 @@ while writing, plus a two-minute self-check at the end.
 
 ## Before writing (30 seconds)
 
-Answer four questions; the answers tell you which rules are hot for this task:
+Answer five questions; the answers tell you which rules are hot for this task:
 
-1. Where does external data enter? (params, headers, body, files, queues, third-party responses) → G1, G4
+1. Where does external data enter, and is it processed before auth? (params, headers,
+   body, files, queues, third-party responses, LLM/tool output) → G1, G4
 2. Which stores / external services does this touch? → G8, G11, G12, G13
 3. Any multi-step writes or shared state? → G5, G6, G7, G10
 4. Who calls this code, and what do they see on failure? → G3, G16, G17, G18
+5. Does it touch dependencies/lockfiles, a Dockerfile, CI workflows, DB migrations,
+   server config, or agent/IDE config? → G3, G14, G15
 
 ## The 20 rules (while writing)
 
 **Security (G1-G4)**
-- G1 Validate or context-encode external input before it reaches a sink (query, exec,
-  file path, HTML, redirect). Headers are input too: the first element of
-  x-forwarded-for, user-agent, and referer are text the client wrote; never key a
-  trust decision on them.
+- G1 Validate or context-encode external input before it reaches a sink (query,
+  exec/argv, file path, HTML, redirect, regex compilation, deserializer, URL opener).
+  Validate in the representation the sink consumes: require an exact string type on
+  token/code/key fields (truthiness and `!empty` only check presence); parse a value
+  once so the check and the use see the same object. Use allowlists at trust
+  boundaries; a denylist is a finding. Never compile a regex from input; a filename
+  passed to an external binary must not start with `-` or `@`. Headers are input too:
+  the first element of x-forwarded-for, Host, user-agent, and referer are text the
+  client wrote; never key a trust decision on them. Data read back from a store is
+  input too: no native deserialization.
 - G2 If it's auth code: token generation needs entropy + expiry + rotation; logout must
-  actually revoke; carry cookies with their attributes (Secure/SameSite/Max-Age), never
-  reduce them to name+value.
+  actually revoke, and you verify the effect (rows deleted > 0); carry cookies with their
+  attributes (Secure/SameSite/Max-Age), never reduce them to name+value. One purpose per
+  key (separate keys or an HKDF label), no `KEY = A || B` fallbacks; a successful
+  decrypt is not proof of identity, verify the typ/purpose claim. Validate exp/iat with
+  a library that type-checks them. Bind identity to immutable IDs (issuer+sub,
+  repository_id); email and slugs are never authorization keys.
 - G3 Every operation touching a resource checks ownership/role server-side, BEFORE the
   action, on every path (bulk/export/admin included). Never use a client-supplied ID
-  unchecked.
+  unchecked. Server Actions and test/preview/lint/debug endpoints need the authorization
+  of the action they simulate. A viewer-dependent response never enters a shared cache
+  without the principal in the key (default `private, no-store`). A migration that
+  creates a table carries its row-level security, per-operation policies, and per-table
+  grants in the same file; no `USING (true)` and no `ON ALL TABLES` grants.
 - G4 Secrets and PII never enter code, logs, test fixtures, or example env files. No
   secrets in client-visible names (NEXT_PUBLIC_* and friends). Error responses must not
-  leak stacks, queries, or internal paths.
+  leak stacks, queries, or internal paths. Don't log LLM/agent/tool bodies; if you must,
+  redact before writing (gho_, ghp_, sk-, sk-ant-, AKIA, JWT, PEM). A secret committed to
+  history has leaked even after deletion: rotate it.
 
 **Failure and concurrency (G5-G7)**
 - G5 Empty catch blocks are forbidden. If step N fails, name the state steps 1..N-1
   left behind: roll back, compensate, or degrade deliberately + log. Don't swallow the
-  framework's control-flow errors (e.g. Next's dynamic bail-out); rethrow them.
+  framework's control-flow errors (e.g. Next's dynamic bail-out); rethrow them. Build an
+  object fully in local scope and publish it to shared structures last, in one step;
+  cleanup deletes only what it created. Security checks fail closed: an async error,
+  rejection, or timeout is never an allow. In a parser, invalid input is not "need more
+  data".
 - G6 Don't write check-then-act; pick the atomic equivalent (unique constraint, upsert,
   CAS). No fire-and-forget on calls with side effects. Freeze UI inputs while a long
-  async job runs.
+  async job runs. In long-lived workers, request data never lives in module/global/
+  singleton state; carry it in request context. If you must, clear it on every exit path
+  (errors included) and make sure no hook that runs before per-request init reads it.
 - G7 Release every resource you acquire (connection, handle, timer, listener, lock) via
   finally/defer/cleanup; if you write an effect, write its cleanup in the same moment.
+  Register the cleanup right after the acquisition. Give every stream/emitter an
+  'error' listener and use `pipeline` instead of `.pipe()`; check limits before creating
+  the resource.
 
 **Data and scale (G8-G10)**
 - G8 No queries inside loops; batch. No unbounded query against a table that grows.
   Filtering and sorting are the store's job, not application memory's.
-- G9 No unbounded nested loops on hot paths; hoist loop invariants. Equally: don't
-  optimize paths that will never see scale.
+- G9 No unbounded nested loops on hot paths; hoist loop invariants. On collections an
+  attacker sizes (form fields, header tokens, JSON arrays), no linear lookup inside a
+  loop: build a Map once; a byte limit does not bound CPU, so cap count and depth.
+  Equally: don't optimize paths that will never see scale.
 - G10 If you write a module-scope collection or cache that grows, write its
-  TTL/eviction/cap in the SAME change; "I'll add it later" is an audit finding.
+  TTL/eviction/cap in the SAME change; "I'll add it later" is an audit finding. When
+  expanding external input (decompression, multipart, charset/codec, archives, images),
+  apply limits to the decoded output, while streaming and cumulatively (empty elements
+  and depth included); a client-chosen codec comes from an allowlist.
 
 **External dependencies (G11-G13)**
 - G11 Every out-of-process call gets an explicit timeout. Retries, if needed: bounded,
   with backoff, only on idempotent operations. Choose deliberately what the user sees
-  when the dependency is down.
+  when the dependency is down. For calls whose destination comes from outside: host
+  allowlist, resolve DNS once and connect to that IP, re-validate every redirect, and
+  never attach the server's credentials.
 - G12 Write every state-changing operation as if it will be delivered twice: if it is
   not naturally idempotent, add an idempotency key or constraint.
 - G13 Don't write an operation that updates more than one thing (two tables, DB+cache,
@@ -68,25 +103,39 @@ Answer four questions; the answers tell you which rules are hot for this task:
 **Environment and supply chain (G14-G15)**
 - G14 No dangerous defaults (debug on, permissive CORS, TLS verification off). Missing
   required config never runs silently wrong: fail fast, or degrade deliberately with a
-  warning log.
+  warning log. Turn off default-on features you don't use; heavy parsing (multipart,
+  decompression, deserialization) comes after auth. Dev servers and admin routes need a
+  token plus an Origin/Host check. Never silence an error by loosening security (a bulk
+  GRANT to fix a 42501, verify=false, CORS `*`).
 - G15 A new dependency is the last resort (the ladder: stdlib > platform > existing
   dep). If you add one, check its advisories; pin exact versions on security-critical
-  paths (auth/crypto/untrusted-input parsing).
+  paths (auth/crypto/untrusted-input parsing) and check the version the lockfile
+  actually resolves. Install-time surface: scripts, `binding.gyp` `<!(`, `.pth`/
+  `sitecustomize`, release age. Pin actions by SHA and base images by digest; workflows
+  get narrow `permissions:`, the checkout ref never comes from an input, and no
+  `pull_request_target` checks out PR code. Workflows, `.claude/`, `.vscode/tasks.json`,
+  `AGENTS.md`, and `CLAUDE.md` are executable code: touch them only when the task asks,
+  as a separate change.
 
 **Observability and contracts (G16-G18)**
 - G16 Leave no silent failure points: every error branch gets ONE log line with context
   (correlation/IDs yes, PII/secrets no). Security events (login failures, permission
-  denials) leave a trail.
+  denials, secret reads/decrypts, bulk exports, token creation) leave a trail with actor
+  and IP.
 - G17 When touching an API surface, copy the existing contract: same error shape, same
   status codes, same naming. Never create a second shape for the same concept.
 - G18 At module boundaries, assign each responsibility to ONE side and make it visible
   (who validates, who retries, who owns the transaction). If both sides do it, delete
-  one; if neither does, close the gap.
+  one; if neither does, close the gap. The same check (expiry, type, authorization,
+  limit) goes through one shared function on every entry path (REST/WS, sync/async,
+  sibling APIs).
 
 **Tests and closing (G19-G20)**
 - G19 If you wrote a branch/parser/money/security path, write the smallest failing test
   in the same session; at least one non-happy-path assert. No tests for trivial
-  one-liners (YAGNI applies to tests too).
+  one-liners (YAGNI applies to tests too). In a security fix, the original PoC becomes a
+  regression test and you search sibling APIs for the same pattern. Send `[0]`, `0`,
+  `true`, `null`, `{}` as a credential: the DB lookup must never be called.
 - G20 Before finishing, self-scan (≤2 min, no tools): look at your diff, pick the rules
   it touches, and give each a one-line "applied/clean". The report is a single line:
   `guard-20: [G1,G5,G11] applied; rest N-A`.

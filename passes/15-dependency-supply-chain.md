@@ -1,6 +1,10 @@
 # Pass 15 - Dependency & supply chain review
 
-From manifests and lockfiles: flag dependencies that are unused (declared but never imported), duplicated across the tree in conflicting versions, abandoned or archived upstream, or pulled in for one trivial function. Check for install-time script execution and typosquat-suspicious names. Identify which dependencies sit on security-critical paths (auth, crypto, parsing untrusted input); these deserve version pinning and priority updates. You cannot query CVE feeds live: mark version-vulnerability claims NEEDS-CONTEXT with the exact package@version to check.
+From manifests and lockfiles: flag dependencies that are unused (declared but never imported), duplicated across the tree in conflicting versions, abandoned or archived upstream, or pulled in for one trivial function. Check for install-time script execution and typosquat-suspicious names. Identify which dependencies sit on security-critical paths (auth, crypto, parsing untrusted input); these deserve version pinning and priority updates. If an advisory tool is available (osv-scanner, npm audit, pip-audit, composer audit, GHSA lookup), run it keyed on GHSA/OSV; CVE-keyed feeds lag and miss silent fixes. For dependencies on security-critical paths, confirm the fix is actually present in the resolved vendor code instead of trusting advertised version ranges. Mark version-vulnerability claims NEEDS-CONTEXT with the exact package@version only when no tool is available.
+
+Check resolved versions in the lockfile, not manifest ranges, against the runtime inventory in the scope brief (runtime and base image versions, bundled native libraries such as sharp-libvips or Pillow wheels, vendored trust stores such as certifi). Install-time execution includes lifecycle scripts, binding.gyp `<!(`/`<!@(` (implicit node-gyp rebuild), wheel `*.data/purelib` .pth or sitecustomize files, prepare scripts of git dependencies, and lockfile entries with non-registry resolved URLs or integrity changes without a version change. Hash pins must be stored independently of the release; a checksums file inside the same mutable release proves nothing.
+
+CI/CD and agent configuration are code in scope whenever present or touched. In .github/workflows: actions pinned by commit SHA, a top-level least-privilege `permissions:` block, checkout repository/ref never taken from inputs or vars, no pull_request_target that checks out PR code, no untrusted data written to $GITHUB_ENV/$GITHUB_PATH, publish secrets only in reviewer-protected environments or OIDC trusted publishing bound to immutable IDs, no curl-to-shell, no plain-HTTP or bare-IP endpoints. Dockerfiles and release scripts get the same review. Agent/IDE files (.claude/, .cursor/, .vscode/tasks.json with runOn folderOpen, CLAUDE.md, AGENTS.md, .npmrc): any diff to these paths gets a content review whoever the author is, and a file whose content does not match its extension (a 'font' executed by node) is a finding. Restarts, image rebuilds, snapshot regeneration and credential rotation go to the report's OPS-ACTION list, not into findings.
 
 ## Output contract
 
@@ -14,7 +18,7 @@ Failure: the concrete risk this creates
 Fix: the action, named (remove / dedupe / pin / replace / audit)
 ```
 
-SEVERITY: CRITICAL / HIGH / MEDIUM / LOW / NIT. Version-vulnerability claims: always `NEEDS-CONTEXT` with the exact `package@version` to check against CVE feeds.
+SEVERITY: CRITICAL / HIGH / MEDIUM / LOW / NIT. Version-vulnerability claims: verified with an advisory tool when one is available; otherwise `NEEDS-CONTEXT` with the exact `package@version` to check.
 
 Then: the list of dependencies on security-critical paths (auth, crypto, untrusted-input parsing).
 

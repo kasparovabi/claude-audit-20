@@ -1,6 +1,6 @@
 # Pass 07 - Resource lifecycle & leaks
 
-Audit acquisition and release of every scarce resource: DB connections, file handles, sockets, subprocesses, timers/intervals, event listeners, temp files, locks. For each: is release guaranteed on ALL paths including exceptions and early returns (finally/defer/RAII/using equivalents)? Are pools bounded and returns guaranteed? Are listeners/timers removed when their owner is destroyed? Flag every acquisition whose release you cannot prove from the shown code.
+Audit acquisition and release of every scarce resource: DB connections, file handles, sockets, subprocesses, timers/intervals, event listeners, temp files, locks. For each: is release guaranteed on ALL paths including exceptions and early returns (finally/defer/RAII/using equivalents)? Are pools bounded and returns guaranteed? Are listeners/timers removed when their owner is destroyed? Cleanup must be registered right after acquisition, not inside the success branch. For streams and emitters (Node): every created stream/EventEmitter has an 'error' listener (a later 'error' with no listener kills the process and cannot be caught by the awaiting caller); prefer stream.pipeline over .pipe(); abandoned streams are destroyed; limit checks happen before the stream is constructed. Flag every acquisition whose release you cannot prove from the shown code.
 
 ## Output contract
 

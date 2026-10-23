@@ -1,6 +1,6 @@
 # Pass 16 - Logging, observability & auditability
 
-Evaluate whether production failures can be diagnosed from the outside. Check: errors logged with enough context (correlation/request ID, relevant IDs but no PII/secrets; cross-check with pass 04); log levels meaningful (not everything ERROR or everything INFO); security-relevant events (login failures, permission denials, admin actions) leaving an audit trail; silent failure points with no signal at all; noisy logs in tight loops. Output: the top diagnostic blind spots, meaning incidents that would be impossible to reconstruct from the outside.
+Evaluate whether production failures can be diagnosed from the outside. Check: errors logged with enough context (correlation/request ID, relevant IDs but no PII/secrets; cross-check with pass 04); log levels meaningful (not everything ERROR or everything INFO); security-relevant events (login failures, permission denials, admin actions, secret reads and decrypts, bulk exports, token and credential creation, credentials added to OAuth apps, admin-token use from a new source IP) leaving an audit trail with actor, source IP and target; silent failure points with no signal at all; noisy logs in tight loops. Output: the top diagnostic blind spots, meaning incidents that would be impossible to reconstruct from the outside.
 
 ## Output contract
 
