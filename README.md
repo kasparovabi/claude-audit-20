@@ -1,11 +1,20 @@
 # audit-20 + guard-20
 
-Two skills built on the same twenty failure classes, covering both ends of a code change:
+Two Claude Code skills built on the same twenty failure classes, covering both ends of a code change:
 
 - **guard-20** loads *before* writing: the twenty classes as write-time rules, so the defects never get written. No agents, no extra tokens.
 - **audit-20** runs *after*, at the final milestone: a twenty-pass verification gate that refuses to call the work done until every pass has executed and every confirmed finding is fixed.
 
 The idea is simple: a code change is not finished when the code compiles. It is finished when someone has looked for the twenty ways it tends to break, one category at a time, and either found nothing or fixed what they found. guard-20 makes most of that looking unnecessary by construction; audit-20 does the looking anyway, once, and gates on 20/20.
+
+## Quick start
+
+```bash
+git clone https://github.com/kasparovabi/claude-audit-20.git ~/.claude/skills/audit-20
+ln -s ~/.claude/skills/audit-20/guard-20 ~/.claude/skills/guard-20
+```
+
+guard-20 then loads on its own when Claude Code starts a coding task. When the work is final, run `/audit-20` (or say "audit this") to get the twenty-pass report and the 20/20 gate. More under [Install](#install), [Use](#use) and [What you get back](#what-you-get-back).
 
 ## Why it is built this way
 
