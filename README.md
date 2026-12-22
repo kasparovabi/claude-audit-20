@@ -48,6 +48,22 @@ What changed, grouped by the lesson behind it:
 
 The changes were checked against a fixture repository with planted defects: passes 01, 03, 07, 09, 14, 15 and 19 caught every planted defect, and pass 20 kept the truthiness finding while rejecting a fabricated SQL-injection claim.
 
+## Hardened after December 2026 field work
+
+November and December 2026 went into coordinated disclosure and bug bounty work: desktop apps, native parsers, self-hosted servers and web APIs, each defect reproduced locally before it was reported. The published ones include Electron's macOS ASAR integrity bypass (CVE-2026-154811), Avalonia.Browser running `javascript:` URIs in the app origin (GHSA-mw7g-69rw-4282), wg-portal peer keys injecting commands into exported WireGuard configs (GHSA-9cq9-v3vc-552f), any web page claiming the first admin key of a default oMLX server (GHSA-fg8r-qhxx-w47c), hashcat's restore line escaping its quoting in fish and PowerShell (GHSA-26fr-2x73-c3wr), Rufus heap overflows from CR line endings and short lines (GHSA-hcpc-vq8c-923h, GHSA-877g-r8h5-fq8p), three rounds of lean-ctx symlink fixes (GHSA-3w2f-2427-9258, GHSA-mq5c-rjv9-2fc3, GHSA-x992-2945-crwx), and Magic building a reset link from the Origin header (GHSA-5rxf-pwv4-5fm9). Lessons from reports that are not public yet are folded in without naming the product. As before, no pass was added; the one-to-one G1-G20 / P01-P20 mapping holds.
+
+What changed, grouped by the lesson behind it:
+
+- **A URL check is an origin comparison.** Prefix and suffix string matches and userinfo (`https://trusted@evil`) are findings. In Electron and other embedded browsers the policy covers will-navigate, will-redirect, window.open and webviews alike; external URLs go to the system browser through a scheme allowlist and never load in the privileged view; frames and webviews get no permissions they don't use. An integrity check that is not enforced on every load path is no check (P01, P14, P18, G1, G18).
+- **One value stays one line.** Values written into config files, units and generated scripts reject CR/LF and the format's delimiters; quote for the shell that actually runs the line; interface names and IPv6 scope ids are attacker strings too. Emailed and redirect links come from the configured base URL, never Origin or Host (P01, P02, G1).
+- **The file system is shared state.** No predictable paths in `/tmp` or a cloned repository: mkstemp/mkdtemp or `O_EXCL|O_NOFOLLOW`, then work on the descriptor. Writes inside a tree someone else controls refuse symlinks on every component, not only the last (P01, P06, G6).
+- **Passing the validator is not a bounds proof.** Every count, index, offset and alignment field of an untrusted binary or line format is checked against the section count and the real buffer length, with overflow-checked arithmetic. Tests include a structurally valid file with one hostile field (P01, P19, G1, G19).
+- **Limits are authorization, on every endpoint.** Personal-data and quota accounting applies to search, autocomplete, export, preview and count alike. In transfers the source account comes from the session, never the request body. First-run setup on a local server needs a one-time console secret, since "first caller wins" includes any web page the user visits (P02, P03, P14, P18, G3, G14).
+- **Pass 20 checks the field and the endpoint.** A "validated" rejection needs the validator to bound the exact field the sink uses; a "limited" rejection needs the limit on the same endpoint, not a sibling.
+- **Check upstream before you score and after you fix.** For vendored and upstream code, the fix loop and the CVE sweep look at the default branch, release branches and unreleased tags: the fix may already exist, or a published fix may cover the functions it names and miss their siblings. Long-standing upstream code is often already reported privately, so findings there say "may be known upstream" instead of claiming novelty (SKILL.md, P20).
+
+The changes were checked against a new fixture repository with thirteen planted defects (an Electron shell, a `/tmp` and cloned-repo backup helper, a section-table loader in C, a people API with a daily data budget and a points transfer, a WireGuard exporter): passes 01, 03, 06, 14, 18 and 19 caught all thirteen, a correctly bounded string-table reader came back clean, and pass 20 confirmed the planted findings while rejecting three fabricated ones (SQL injection on a parameterized query, a missing budget charge that was present, an over-read the bounds check prevents). The first-run bootstrap, Origin-built links and the upstream-branch checks were not exercised by the fixture.
+
 ## Install
 
 Clone into your Claude Code skills directory, then link guard-20 next to it:
@@ -103,7 +119,7 @@ PASSED 20/20  |  BLOCKED (what remains)
 | 03 | Authorization & IDOR | missing server-side ownership or role checks, RLS gaps, viewer-blind shared caches |
 | 04 | Secrets & sensitive data | hardcoded secrets, PII in logs, leaky errors and responses |
 | 05 | Error handling & failure paths | swallowed errors, partial writes, corrupt-state continuation |
-| 06 | Concurrency & races | races, check-then-act, missing awaits, deadlocks |
+| 06 | Concurrency & races | races, check-then-act, file-system TOCTOU, missing awaits, deadlocks |
 | 07 | Resource lifecycle & leaks | unreleased connections, handles, timers, listeners, locks |
 | 08 | Data access & N+1 | N+1, unbounded queries, in-app filtering, lock contention |
 | 09 | Complexity & hot paths | accidental O(n²), recomputation, redundant round-trips |
