@@ -111,7 +111,14 @@ git clone https://github.com/kasparovabi/claude-audit-20.git ~/.claude/skills/au
 ln -s ~/.claude/skills/audit-20/guard-20 ~/.claude/skills/guard-20
 ```
 
-The folder names matter. Claude discovers each skill by the `name:` field in its `SKILL.md`, and the fleet prompts point at `~/.claude/skills/audit-20/passes/`, so keep the clone named `audit-20` and expose `guard-20` as its own top-level skill directory (the symlink above, or a copy).
+For a single project, clone into the project's `.claude/skills/` instead:
+
+```bash
+git clone https://github.com/kasparovabi/claude-audit-20.git .claude/skills/audit-20
+ln -s audit-20/guard-20 .claude/skills/guard-20
+```
+
+The folder names matter. Claude discovers each skill by the `name:` field in its `SKILL.md`, so keep the clone named `audit-20` and expose `guard-20` as its own top-level skill directory (the symlink above, or a copy). The fleet prompts find the pass files through `${CLAUDE_SKILL_DIR}`, so either location works.
 
 ## Use
 

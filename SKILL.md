@@ -31,13 +31,13 @@ Pick an execution mode by size:
 **Fleet mode** (the default; when in doubt, fleet): one subagent per pass, launched in parallel. Prompt template per agent:
 
 ```
-Read ~/.claude/skills/audit-20/passes/<NN>-<name>.md and execute that pass
+Read ${CLAUDE_SKILL_DIR}/passes/<NN>-<name>.md and execute that pass
 over this scope: <scope brief + file list>.
 Follow the pass file's output contract exactly. Your final message is raw
 data for a verification stage, not prose for a human.
 ```
 
-When instantiating the template, substitute the expanded absolute path (the Read tool does not expand `~`). The template covers passes 1-19 only; the pass-20 agent's prompt replaces the file list with the deduped findings list plus the scope brief, since pass 20's input is findings, not files.
+Claude Code fills in the skill-directory variable in that template with the absolute path of this skill's directory, so it works whether the skill is installed per user (`~/.claude/skills/audit-20/`) or per project (`.claude/skills/audit-20/`). If the template still shows an unexpanded variable, use the absolute path of the `passes/` directory next to this SKILL.md instead (the Read tool does not expand `~`). The template covers passes 1-19 only; the pass-20 agent's prompt replaces the file list with the deduped findings list plus the scope brief, since pass 20's input is findings, not files.
 
 A barrier after passes 1-19 is correct here: pass 20 genuinely needs ALL findings at once. Before pass 20, dedup findings that cite the same file:line and defect (pass 18 findings dedup on their location pair), keeping the best writeup. Then run pass 20 as one verifier agent (or several, splitting the findings list, when there are many). When the Workflow tool is available and the task is substantive, use it for this fan-out; otherwise parallel Agent calls work.
 
